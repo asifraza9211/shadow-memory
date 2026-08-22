@@ -1,0 +1,2136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shadow Memory - Advanced</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,Helvetica,sans-serif;
+}
+
+body{
+    background:
+        radial-gradient(circle at 50% 30%,#252525 0%,#080808 55%,#000 100%);
+    color:white;
+    min-height:100vh;
+    overflow:hidden;
+}
+
+button{
+    cursor:pointer;
+    border:none;
+}
+
+#game{
+    width:100%;
+    height:100vh;
+    position:relative;
+    overflow:hidden;
+}
+
+/* ---------------- HOME ---------------- */
+
+.screen{
+    position:absolute;
+    inset:0;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    flex-direction:column;
+    padding:20px;
+}
+
+.hidden{
+    display:none!important;
+}
+
+.title{
+    font-size:clamp(45px,9vw,95px);
+    font-weight:900;
+    text-align:center;
+    letter-spacing:4px;
+    text-shadow:0 0 15px #00e5ff,0 0 35px #008cff;
+}
+
+.title span{
+    color:#ffd500;
+    display:block;
+    text-shadow:0 0 15px #ffd500,0 0 30px #ff8400;
+}
+
+.subtitle{
+    margin-top:15px;
+    color:#bbb;
+    font-size:18px;
+    text-align:center;
+}
+
+.menu{
+    margin-top:35px;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    width:min(340px,90vw);
+}
+
+.menu button{
+    padding:16px;
+    border-radius:12px;
+    color:white;
+    background:#111;
+    border:2px solid #00c8ff;
+    font-size:18px;
+    font-weight:bold;
+    box-shadow:0 0 12px #0077ff55;
+    transition:.2s;
+}
+
+.menu button:hover{
+    transform:scale(1.04);
+    box-shadow:0 0 25px #00c8ff;
+}
+
+.high{
+    margin-top:25px;
+    color:#ffd500;
+    font-size:18px;
+}
+
+/* ---------------- GAME HUD ---------------- */
+
+#gameScreen{
+    padding:10px;
+    justify-content:flex-start;
+}
+
+.hud{
+    width:min(1100px,100%);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+    margin:5px auto 10px;
+    z-index:20;
+}
+
+.hudBox{
+    background:#0d0d0ddd;
+    border:1px solid #444;
+    border-radius:10px;
+    padding:8px 13px;
+    min-width:95px;
+    text-align:center;
+}
+
+.hudBox small{
+    display:block;
+    color:#aaa;
+    font-size:11px;
+}
+
+.hudBox strong{
+    font-size:20px;
+}
+
+#score{
+    color:#ffd500;
+}
+
+#timer{
+    color:#43ff69;
+}
+
+#lives{
+    color:#ff4141;
+}
+
+/* ---------------- ROOM ---------------- */
+
+.room{
+    width:min(1100px,100%);
+    height:min(650px,calc(100vh - 125px));
+    min-height:400px;
+    position:relative;
+    overflow:hidden;
+    border:2px solid #292929;
+    border-radius:20px;
+    background:
+        linear-gradient(to bottom,transparent 0 58%,#17100a 58%),
+        radial-gradient(circle at 50% 15%,#555 0,#151515 22%,#080808 70%);
+    box-shadow:0 0 35px #000 inset,0 0 30px #000;
+}
+
+/* floor */
+.room:after{
+    content:"";
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:0;
+    height:42%;
+    background:
+        repeating-linear-gradient(
+            0deg,
+            #17110b 0px,
+            #17110b 34px,
+            #0e0a07 35px,
+            #0e0a07 37px
+        );
+    transform:perspective(350px) rotateX(35deg);
+    transform-origin:bottom;
+    opacity:.85;
+    pointer-events:none;
+}
+
+/* lamp */
+.lamp{
+    position:absolute;
+    top:-3px;
+    left:50%;
+    transform:translateX(-50%);
+    z-index:8;
+}
+
+.lampTop{
+    width:5px;
+    height:45px;
+    background:#222;
+    margin:auto;
+}
+
+.lampShade{
+    width:100px;
+    height:45px;
+    background:#191919;
+    border-radius:0 0 50px 50px;
+    border-bottom:5px solid #444;
+}
+
+.light{
+    position:absolute;
+    top:70px;
+    left:50%;
+    transform:translateX(-50%);
+    width:430px;
+    height:500px;
+    background:radial-gradient(
+        ellipse at top,
+        rgba(255,230,130,.42),
+        rgba(255,220,80,.08) 35%,
+        transparent 70%
+    );
+    pointer-events:none;
+    z-index:2;
+    transition:.5s;
+}
+
+.light.off{
+    opacity:0;
+}
+
+/* object area */
+
+.object{
+    position:absolute;
+    z-index:5;
+    user-select:none;
+    transition:transform .4s,filter .4s;
+}
+
+.object:hover{
+    transform:scale(1.08);
+}
+
+/* object icons */
+.objIcon{
+    font-size:70px;
+    filter:drop-shadow(0 12px 8px #000);
+}
+
+.shadowObject{
+    filter:brightness(0) contrast(200%);
+    opacity:.95;
+}
+
+.shadowObject .objIcon{
+    text-shadow:none;
+    filter:brightness(0);
+}
+
+/* selection area */
+
+#selectionArea{
+    position:absolute;
+    bottom:8px;
+    left:50%;
+    transform:translateX(-50%);
+    width:95%;
+    z-index:30;
+    display:flex;
+    justify-content:center;
+    gap:8px;
+    flex-wrap:wrap;
+}
+
+.choice{
+    width:82px;
+    height:82px;
+    background:#101010ee;
+    border:2px solid #555;
+    border-radius:12px;
+    color:white;
+    font-size:42px;
+    transition:.2s;
+}
+
+.choice:hover{
+    border-color:#00c8ff;
+    transform:translateY(-6px);
+    box-shadow:0 0 15px #00c8ff;
+}
+
+.choice.correct{
+    border-color:#43ff69;
+    box-shadow:0 0 25px #43ff69;
+}
+
+.choice.wrong{
+    border-color:#ff3030;
+    box-shadow:0 0 25px #ff3030;
+    animation:shake .3s;
+}
+
+@keyframes shake{
+    0%,100%{transform:translateX(0)}
+    25%{transform:translateX(-8px)}
+    75%{transform:translateX(8px)}
+}
+
+/* message */
+
+#message{
+    position:absolute;
+    top:75px;
+    left:50%;
+    transform:translateX(-50%);
+    z-index:40;
+    text-align:center;
+    width:90%;
+    pointer-events:none;
+}
+
+.messageTitle{
+    font-size:clamp(25px,5vw,48px);
+    font-weight:900;
+    text-shadow:0 0 15px #000;
+}
+
+.messageSub{
+    color:#ddd;
+    margin-top:5px;
+}
+
+/* progress */
+
+.progress{
+    width:min(1100px,95%);
+    height:7px;
+    background:#222;
+    border-radius:20px;
+    margin:8px auto;
+    overflow:hidden;
+}
+
+#progressBar{
+    width:100%;
+    height:100%;
+    background:#43ff69;
+    transition:width .1s linear;
+}
+
+/* ---------------- OVERLAY ---------------- */
+
+.overlay{
+    position:absolute;
+    inset:0;
+    z-index:100;
+    background:#000c;
+    backdrop-filter:blur(8px);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    flex-direction:column;
+    text-align:center;
+    padding:20px;
+}
+
+.overlay h2{
+    font-size:clamp(35px,8vw,65px);
+    color:#ffd500;
+    margin-bottom:15px;
+}
+
+.overlay p{
+    color:#ccc;
+    max-width:600px;
+    line-height:1.6;
+}
+
+.overlay button{
+    margin-top:25px;
+    padding:14px 35px;
+    background:#111;
+    color:white;
+    border:2px solid #00c8ff;
+    border-radius:10px;
+    font-size:17px;
+}
+
+/* ---------------- PARTICLES ---------------- */
+
+.particle{
+    position:absolute;
+    width:7px;
+    height:7px;
+    border-radius:50%;
+    pointer-events:none;
+    z-index:200;
+    animation:particle 1s forwards;
+}
+
+@keyframes particle{
+    to{
+        transform:translate(
+            calc((var(--x) - .5) * 500px),
+            calc((var(--y) - .5) * 500px)
+        );
+        opacity:0;
+    }
+}
+
+/* mobile */
+
+@media(max-width:600px){
+
+    .hudBox{
+        min-width:70px;
+        padding:6px;
+    }
+
+    .hudBox strong{
+        font-size:15px;
+    }
+
+    .room{
+        height:calc(100vh - 115px);
+        min-height:450px;
+    }
+
+    .objIcon{
+        font-size:50px;
+    }
+
+    .choice{
+        width:58px;
+        height:58px;
+        font-size:30px;
+    }
+
+    #selectionArea{
+        bottom:5px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div id="game">
+
+<!-- ================= HOME ================= -->
+
+<section id="homeScreen" class="screen">
+
+    <div class="title">
+        SHADOW
+        <span>MEMORY</span>
+    </div>
+
+    <div class="subtitle">
+        Remember the objects.<br>
+        Match them with their shadows.
+    </div>
+
+    <div class="menu">
+        <button onclick="startGame()">▶ START GAME</button>
+        <button onclick="showHowTo()">❓ HOW TO PLAY</button>
+        <button onclick="toggleSound()">🔊 SOUND: <span id="soundText">ON</span></button>
+    </div>
+
+    <div class="high">
+        🏆 HIGH SCORE: <span id="highScoreHome">0</span>
+    </div>
+
+</section>
+
+
+<!-- ================= GAME ================= -->
+
+<section id="gameScreen" class="screen hidden">
+
+    <div class="hud">
+
+        <div class="hudBox">
+            <small>LEVEL</small>
+            <strong id="level">1</strong>
+        </div>
+
+        <div class="hudBox">
+            <small>SCORE</small>
+            <strong id="score">0</strong>
+        </div>
+
+        <div class="hudBox">
+            <small>TIME</small>
+            <strong id="timer">5</strong>
+        </div>
+
+        <div class="hudBox">
+            <small>LIVES</small>
+            <strong id="lives">❤️❤️❤️</strong>
+        </div>
+
+        <div class="hudBox">
+            <small>COMBO</small>
+            <strong id="combo">x0</strong>
+        </div>
+
+        <button onclick="pauseGame()" style="
+            background:#111;
+            color:white;
+            border:1px solid #555;
+            border-radius:9px;
+            padding:10px;
+        ">Ⅱ</button>
+
+    </div>
+
+    <div class="progress">
+        <div id="progressBar"></div>
+    </div>
+
+    <div class="room" id="room">
+
+        <div class="lamp">
+            <div class="lampTop"></div>
+            <div class="lampShade"></div>
+        </div>
+
+        <div class="light" id="light"></div>
+
+        <div id="objects"></div>
+
+        <div id="message">
+            <div class="messageTitle" id="messageTitle"></div>
+            <div class="messageSub" id="messageSub"></div>
+        </div>
+
+        <div id="selectionArea"></div>
+
+    </div>
+
+</section>
+
+
+<!-- ================= HOW TO ================= -->
+
+<div id="howOverlay" class="overlay hidden">
+
+    <h2>HOW TO PLAY</h2>
+
+    <p>
+        💡 First, the light turns ON.<br>
+        Memorize all objects in the room.<br><br>
+
+        🌑 Then the light turns OFF.<br>
+        You must identify which object belongs to the shown shadow.<br><br>
+
+        ❤️ You have 3 lives.<br>
+        ⭐ Correct answers increase your score and combo.<br>
+        🔥 Higher levels become faster and harder.
+    </p>
+
+    <button onclick="closeHow()">GOT IT</button>
+
+</div>
+
+
+<!-- ================= PAUSE ================= -->
+
+<div id="pauseOverlay" class="overlay hidden">
+
+    <h2>GAME PAUSED</h2>
+    <p>Take a breath. Your progress is safe.</p>
+
+    <button onclick="resumeGame()">▶ RESUME</button>
+    <button onclick="goHome()">⌂ HOME</button>
+
+</div>
+
+
+<!-- ================= GAME OVER ================= -->
+
+<div id="gameOverOverlay" class="overlay hidden">
+
+    <h2 style="color:#ff3b3b;">GAME OVER</h2>
+
+    <p>
+        Final Score:
+        <strong id="finalScore">0</strong>
+        <br><br>
+        Best Score:
+        <strong id="finalHigh">0</strong>
+    </p>
+
+    <button onclick="startGame()">↻ TRY AGAIN</button>
+    <button onclick="goHome()">⌂ HOME</button>
+
+</div>
+
+
+<!-- ================= LEVEL COMPLETE ================= -->
+
+<div id="levelOverlay" class="overlay hidden">
+
+    <h2 style="color:#43ff69;">LEVEL COMPLETE!</h2>
+
+    <p>
+        ⭐ Great memory!<br><br>
+        Level Score:
+        <strong id="levelScore">0</strong>
+    </p>
+
+    <button onclick="nextLevel()">NEXT LEVEL →</button>
+
+</div>
+
+</div>
+
+
+<script>
+
+/* =========================================================
+   SHADOW MEMORY
+   100 LEVEL ADVANCED DIFFICULTY SYSTEM
+   ========================================================= */
+
+const objectsData = [
+    {id:"ball",icon:"⚽",name:"Football"},
+    {id:"car",icon:"🚗",name:"Car"},
+    {id:"teddy",icon:"🧸",name:"Teddy"},
+    {id:"guitar",icon:"🎸",name:"Guitar"},
+    {id:"plant",icon:"🪴",name:"Plant"},
+    {id:"rocket",icon:"🚀",name:"Rocket"},
+    {id:"crown",icon:"👑",name:"Crown"},
+    {id:"camera",icon:"📷",name:"Camera"},
+    {id:"gift",icon:"🎁",name:"Gift"},
+    {id:"diamond",icon:"💎",name:"Diamond"},
+    {id:"ghost",icon:"👻",name:"Ghost"},
+    {id:"robot",icon:"🤖",name:"Robot"}
+];
+
+
+/* ================= VARIABLES ================= */
+
+let level = 1;
+let score = 0;
+let lives = 3;
+let combo = 0;
+
+let currentObjects = [];
+let currentTarget = null;
+
+let timerInterval = null;
+let movingInterval = null;
+
+let timeLeft = 0;
+
+let phase = "home";
+let paused = false;
+let soundEnabled = true;
+
+let highScore =
+Number(localStorage.getItem("shadowMemoryHighScore")) || 0;
+
+
+/* ================= DOM ================= */
+
+const homeScreen =
+document.getElementById("homeScreen");
+
+const gameScreen =
+document.getElementById("gameScreen");
+
+const room =
+document.getElementById("room");
+
+const objectsBox =
+document.getElementById("objects");
+
+const selectionArea =
+document.getElementById("selectionArea");
+
+const messageTitle =
+document.getElementById("messageTitle");
+
+const messageSub =
+document.getElementById("messageSub");
+
+const levelText =
+document.getElementById("level");
+
+const scoreText =
+document.getElementById("score");
+
+const timerText =
+document.getElementById("timer");
+
+const livesText =
+document.getElementById("lives");
+
+const comboText =
+document.getElementById("combo");
+
+const light =
+document.getElementById("light");
+
+const progressBar =
+document.getElementById("progressBar");
+
+
+document.getElementById("highScoreHome")
+.textContent = highScore;
+
+
+/* =========================================================
+   DIFFICULTY ENGINE
+   ========================================================= */
+
+function difficulty(){
+
+    const L = level;
+
+    let objectCount;
+    let memorize;
+    let answer;
+    let fake;
+    let moving;
+    let rotating;
+    let shrinking;
+    let multiTarget;
+
+    /* LEVEL 1-10 */
+
+    if(L <= 10){
+
+        objectCount =
+        3 + Math.floor((L-1)/3);
+
+        memorize =
+        5000 - (L-1)*250;
+
+        answer =
+        7000 - (L-1)*350;
+
+        fake = 0;
+
+        moving = false;
+        rotating = false;
+        shrinking = false;
+        multiTarget = 1;
+    }
+
+    /* LEVEL 11-20 */
+
+    else if(L <= 20){
+
+        objectCount =
+        5 + Math.floor((L-11)/2);
+
+        memorize =
+        2800 - (L-11)*100;
+
+        answer =
+        5000 - (L-11)*180;
+
+        fake =
+        Math.floor((L-10)/4);
+
+        moving = false;
+        rotating = false;
+        shrinking = false;
+        multiTarget = 1;
+    }
+
+    /* LEVEL 21-40 */
+
+    else if(L <= 40){
+
+        objectCount =
+        7 + Math.floor((L-21)/4);
+
+        memorize =
+        1800 - (L-21)*25;
+
+        answer =
+        3200 - (L-21)*55;
+
+        fake =
+        2 + Math.floor((L-20)/5);
+
+        moving = true;
+        rotating = false;
+        shrinking = false;
+        multiTarget = 1;
+    }
+
+    /* LEVEL 41-60 */
+
+    else if(L <= 60){
+
+        objectCount =
+        9 + Math.floor((L-41)/5);
+
+        memorize =
+        1300 - (L-41)*12;
+
+        answer =
+        2200 - (L-41)*25;
+
+        fake =
+        4 + Math.floor((L-40)/4);
+
+        moving = true;
+        rotating = true;
+        shrinking = true;
+        multiTarget = 1;
+    }
+
+    /* LEVEL 61-80 */
+
+    else if(L <= 80){
+
+        objectCount =
+        10 + Math.floor((L-61)/7);
+
+        memorize =
+        850 - (L-61)*5;
+
+        answer =
+        1700 - (L-61)*12;
+
+        fake =
+        6 + Math.floor((L-60)/3);
+
+        moving = true;
+        rotating = true;
+        shrinking = true;
+
+        multiTarget =
+        L >= 75 ? 2 : 1;
+    }
+
+    /* LEVEL 81-99 */
+
+    else if(L < 100){
+
+        objectCount = 12;
+
+        memorize =
+        Math.max(
+            650,
+            750 - (L-81)*4
+        );
+
+        answer =
+        Math.max(
+            1400,
+            1500 - (L-81)*8
+        );
+
+        fake =
+        8 + Math.floor((L-80)/2);
+
+        moving = true;
+        rotating = true;
+        shrinking = true;
+
+        multiTarget =
+        L >= 90 ? 2 : 1;
+    }
+
+    /* LEVEL 100 */
+
+    else{
+
+        objectCount = 12;
+
+        memorize = 500;
+
+        answer = 1200;
+
+        fake = 10;
+
+        moving = true;
+        rotating = true;
+        shrinking = true;
+
+        multiTarget = 3;
+    }
+
+    return {
+        objectCount,
+        memorize,
+        answer,
+        fake,
+        moving,
+        rotating,
+        shrinking,
+        multiTarget
+    };
+}
+
+
+/* =========================================================
+   SOUND
+   ========================================================= */
+
+let audioContext = null;
+
+function beep(
+    frequency=500,
+    duration=.08,
+    type="sine"
+){
+
+    if(!soundEnabled) return;
+
+    try{
+
+        if(!audioContext){
+
+            audioContext =
+            new (
+                window.AudioContext ||
+                window.webkitAudioContext
+            )();
+
+        }
+
+        const oscillator =
+        audioContext.createOscillator();
+
+        const gain =
+        audioContext.createGain();
+
+        oscillator.type = type;
+        oscillator.frequency.value =
+        frequency;
+
+        gain.gain.setValueAtTime(
+            .08,
+            audioContext.currentTime
+        );
+
+        gain.gain.exponentialRampToValueAtTime(
+            .001,
+            audioContext.currentTime +
+            duration
+        );
+
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+
+        oscillator.start();
+
+        oscillator.stop(
+            audioContext.currentTime +
+            duration
+        );
+
+    }catch(e){}
+}
+
+
+function toggleSound(){
+
+    soundEnabled =
+    !soundEnabled;
+
+    document.getElementById(
+        "soundText"
+    ).textContent =
+    soundEnabled ? "ON" : "OFF";
+
+    beep(600,.1);
+}
+
+
+/* =========================================================
+   START GAME
+   ========================================================= */
+
+function startGame(){
+
+    clearInterval(timerInterval);
+    clearInterval(movingInterval);
+
+    level = 1;
+    score = 0;
+    lives = 3;
+    combo = 0;
+
+    paused = false;
+
+    phase = "memorize";
+
+    homeScreen.classList.add("hidden");
+    gameScreen.classList.remove("hidden");
+
+    document
+    .getElementById("gameOverOverlay")
+    .classList.add("hidden");
+
+    document
+    .getElementById("levelOverlay")
+    .classList.add("hidden");
+
+    updateHUD();
+
+    startLevel();
+}
+
+
+/* =========================================================
+   START LEVEL
+   ========================================================= */
+
+function startLevel(){
+
+    clearInterval(timerInterval);
+    clearInterval(movingInterval);
+
+    phase = "memorize";
+
+    selectionArea.innerHTML = "";
+    objectsBox.innerHTML = "";
+
+    const D = difficulty();
+
+    messageTitle.textContent =
+    "LEVEL " + level;
+
+    messageSub.textContent =
+    getDifficultyName();
+
+    light.classList.remove("off");
+
+    currentObjects =
+    randomObjects(D.objectCount);
+
+    renderObjects();
+
+    beep(700,.12);
+
+    setTimeout(()=>{
+
+        if(
+            !paused &&
+            phase === "memorize"
+        ){
+
+            startShadowPhase();
+
+        }
+
+    },D.memorize);
+}
+
+
+/* =========================================================
+   DIFFICULTY NAME
+   ========================================================= */
+
+function getDifficultyName(){
+
+    if(level <= 10)
+        return "🟢 EASY";
+
+    if(level <= 20)
+        return "🔵 NORMAL";
+
+    if(level <= 40)
+        return "🟠 HARD";
+
+    if(level <= 60)
+        return "🔴 VERY HARD";
+
+    if(level <= 80)
+        return "🟣 EXTREME";
+
+    if(level < 100)
+        return "💀 INSANE";
+
+    return "👑 SHADOW MASTER";
+}
+
+
+/* =========================================================
+   OBJECT COUNT
+   ========================================================= */
+
+function randomObjects(count){
+
+    let pool =
+    [...objectsData];
+
+    pool.sort(
+        ()=>Math.random()-.5
+    );
+
+    return pool.slice(
+        0,
+        Math.min(count,12)
+    );
+}
+
+
+/* =========================================================
+   RENDER MEMORY OBJECTS
+   ========================================================= */
+
+function renderObjects(){
+
+    objectsBox.innerHTML = "";
+
+    const positions = [
+        [15,35],
+        [30,50],
+        [45,35],
+        [60,52],
+        [75,37],
+        [25,67],
+        [42,70],
+        [58,68],
+        [76,67],
+        [88,48],
+        [12,58],
+        [88,70]
+    ];
+
+    currentObjects.forEach(
+    (obj,index)=>{
+
+        const el =
+        document.createElement("div");
+
+        el.className = "object";
+
+        el.dataset.id =
+        obj.id;
+
+        el.innerHTML =
+        `<div class="objIcon">
+            ${obj.icon}
+        </div>`;
+
+        const pos =
+        positions[index];
+
+        el.style.left =
+        pos[0] + "%";
+
+        el.style.top =
+        pos[1] + "%";
+
+        objectsBox.appendChild(el);
+    });
+}
+
+
+/* =========================================================
+   SHADOW PHASE
+   ========================================================= */
+
+function startShadowPhase(){
+
+    phase = "shadow";
+
+    light.classList.add("off");
+
+    messageTitle.textContent =
+    "LIGHT OFF!";
+
+    messageSub.textContent =
+    "Remember the shadows...";
+
+    beep(220,.2);
+
+    setTimeout(()=>{
+
+        if(
+            !paused &&
+            phase === "shadow"
+        ){
+
+            showTarget();
+
+        }
+
+    },600);
+}
+
+
+/* =========================================================
+   SHOW TARGET
+   ========================================================= */
+
+function showTarget(){
+
+    clearInterval(timerInterval);
+    clearInterval(movingInterval);
+
+    phase = "answer";
+
+    const D = difficulty();
+
+    selectionArea.innerHTML = "";
+    objectsBox.innerHTML = "";
+
+    messageTitle.textContent =
+    D.multiTarget > 1
+    ? "MATCH ALL SHADOWS"
+    : "MATCH THIS SHADOW";
+
+    messageSub.textContent =
+    "Choose the correct object";
+
+    /* TARGETS */
+
+    let targets = [];
+
+    let shuffled =
+    [...currentObjects];
+
+    shuffled.sort(
+        ()=>Math.random()-.5
+    );
+
+    targets =
+    shuffled.slice(
+        0,
+        D.multiTarget
+    );
+
+    currentTarget = targets;
+
+    renderTargets(targets);
+
+    createChoices();
+
+    startTimer();
+}
+
+
+/* =========================================================
+   TARGET SHADOWS
+   ========================================================= */
+
+function renderTargets(targets){
+
+    targets.forEach(
+    (obj,index)=>{
+
+        const target =
+        document.createElement("div");
+
+        target.className =
+        "object shadowObject";
+
+        target.dataset.id =
+        obj.id;
+
+        let x =
+        50 + (index -
+        (targets.length-1)/2) * 20;
+
+        let y =
+        35;
+
+        target.style.left =
+        x + "%";
+
+        target.style.top =
+        y + "%";
+
+        target.style.transform =
+        "translateX(-50%) scale(1.4)";
+
+        target.innerHTML =
+        `<div class="objIcon">
+            ${obj.icon}
+        </div>`;
+
+        objectsBox.appendChild(target);
+
+    });
+
+
+    /* MOVEMENT */
+
+    if(
+        difficulty().moving
+    ){
+
+        let angle = 0;
+
+        movingInterval =
+        setInterval(()=>{
+
+            if(phase !== "answer")
+                return;
+
+            angle += .06;
+
+            document
+            .querySelectorAll(
+                ".shadowObject"
+            )
+            .forEach(
+            (target,index)=>{
+
+                let baseX =
+                50 +
+                (index -
+                (currentTarget.length-1)/2)
+                *20;
+
+                let move =
+                Math.sin(
+                    angle +
+                    index
+                ) *
+                (level >= 80 ? 10 : 5);
+
+                target.style.left =
+                (baseX + move) +
+                "%";
+
+                if(
+                    difficulty().rotating
+                ){
+
+                    target.style.transform =
+                    `translateX(-50%)
+                     scale(${1.2 +
+                     Math.sin(angle+index)*.25})
+                     rotate(${Math.sin(angle+index)*12}deg)`;
+
+                }
+
+            });
+
+        },50);
+
+    }
+
+}
+
+
+/* =========================================================
+   CREATE CHOICES
+   ========================================================= */
+
+function createChoices(){
+
+    const D =
+    difficulty();
+
+    let choices =
+    [...currentObjects];
+
+    /* FAKE OBJECTS */
+
+    const unused =
+    objectsData.filter(
+        x =>
+        !currentObjects.some(
+            y => y.id === x.id
+        )
+    );
+
+    unused.sort(
+        ()=>Math.random()-.5
+    );
+
+    choices.push(
+        ...unused.slice(
+            0,
+            D.fake
+        )
+    );
+
+    choices.sort(
+        ()=>Math.random()-.5
+    );
+
+    selectionArea.innerHTML = "";
+
+    choices.forEach(
+    obj=>{
+
+        const button =
+        document.createElement("button");
+
+        button.className =
+        "choice";
+
+        button.dataset.id =
+        obj.id;
+
+        button.textContent =
+        obj.icon;
+
+        button.title =
+        obj.name;
+
+        button.onclick =
+        ()=>selectAnswer(
+            obj,
+            button
+        );
+
+        selectionArea.appendChild(
+            button
+        );
+
+    });
+}
+
+
+/* =========================================================
+   ANSWER SYSTEM
+   ========================================================= */
+
+let foundTargets = [];
+
+
+function selectAnswer(
+    obj,
+    button
+){
+
+    if(phase !== "answer")
+        return;
+
+    const targets =
+    Array.isArray(currentTarget)
+    ? currentTarget
+    : [currentTarget];
+
+    const isCorrect =
+    targets.some(
+        x => x.id === obj.id
+    );
+
+    if(isCorrect){
+
+        button.classList.add(
+            "correct"
+        );
+
+        beep(900,.08);
+
+        if(
+            !foundTargets.includes(
+                obj.id
+            )
+        ){
+
+            foundTargets.push(
+                obj.id
+            );
+
+        }
+
+        /* ALL TARGETS FOUND */
+
+        const allFound =
+        targets.every(
+            x =>
+            foundTargets.includes(
+                x.id
+            )
+        );
+
+        if(allFound){
+
+            phase = "correct";
+
+            clearInterval(timerInterval);
+            clearInterval(movingInterval);
+
+            combo++;
+
+            const D =
+            difficulty();
+
+            const base =
+            100 * level;
+
+            const comboBonus =
+            combo *
+            30 *
+            Math.ceil(level/10);
+
+            const timeBonus =
+            Math.floor(
+                timeLeft * 15
+            );
+
+            const difficultyBonus =
+            level * 10;
+
+            const total =
+            base +
+            comboBonus +
+            timeBonus +
+            difficultyBonus;
+
+            score += total;
+
+            updateHUD();
+
+            messageTitle.textContent =
+            "✓ PERFECT!";
+
+            messageSub.textContent =
+            "+" + total +
+            " POINTS";
+
+            beep(1000,.1);
+
+            setTimeout(
+                ()=>beep(1400,.12),
+                100
+            );
+
+            createParticles();
+
+            setTimeout(()=>{
+
+                if(level >= 100){
+
+                    victory();
+
+                }else{
+
+                    showLevelComplete(
+                        total
+                    );
+
+                }
+
+            },900);
+
+        }
+
+    }else{
+
+        button.classList.add(
+            "wrong"
+        );
+
+        lives--;
+
+        combo = 0;
+
+        updateHUD();
+
+        beep(
+            130,
+            .25,
+            "sawtooth"
+        );
+
+        messageTitle.textContent =
+        "✕ WRONG!";
+
+        messageSub.textContent =
+        "Lives remaining: " +
+        lives;
+
+        if(lives <= 0){
+
+            setTimeout(
+                gameOver,
+                600
+            );
+
+        }else{
+
+            setTimeout(()=>{
+
+                button.classList.remove(
+                    "wrong"
+                );
+
+                showTarget();
+
+            },600);
+
+        }
+
+    }
+
+}
+
+
+/* =========================================================
+   TIMER
+   ========================================================= */
+
+function startTimer(){
+
+    clearInterval(timerInterval);
+
+    foundTargets = [];
+
+    const totalTime =
+    difficulty().answer;
+
+    timeLeft =
+    totalTime / 1000;
+
+    updateTimer();
+
+    timerInterval =
+    setInterval(()=>{
+
+        if(paused)
+            return;
+
+        timeLeft -= .1;
+
+        updateTimer();
+
+        if(timeLeft <= 0){
+
+            clearInterval(
+                timerInterval
+            );
+
+            clearInterval(
+                movingInterval
+            );
+
+            lives--;
+
+            combo = 0;
+
+            updateHUD();
+
+            messageTitle.textContent =
+            "⏰ TIME UP!";
+
+            messageSub.textContent =
+            "The shadows disappeared.";
+
+            beep(
+                100,
+                .3,
+                "square"
+            );
+
+            if(lives <= 0){
+
+                setTimeout(
+                    gameOver,
+                    600
+                );
+
+            }else{
+
+                setTimeout(
+                    showTarget,
+                    600
+                );
+
+            }
+
+        }
+
+    },100);
+
+}
+
+
+/* =========================================================
+   TIMER DISPLAY
+   ========================================================= */
+
+function updateTimer(){
+
+    timerText.textContent =
+    Math.ceil(timeLeft);
+
+    const total =
+    difficulty().answer / 1000;
+
+    const percent =
+    Math.max(
+        0,
+        (timeLeft/total)*100
+    );
+
+    progressBar.style.width =
+    percent + "%";
+
+    if(percent < 25){
+
+        progressBar.style.background =
+        "#ff3030";
+
+        timerText.style.color =
+        "#ff3030";
+
+    }else if(percent < 50){
+
+        progressBar.style.background =
+        "#ffd500";
+
+        timerText.style.color =
+        "#ffd500";
+
+    }else{
+
+        progressBar.style.background =
+        "#43ff69";
+
+        timerText.style.color =
+        "#43ff69";
+
+    }
+
+}
+
+
+/* =========================================================
+   HUD
+   ========================================================= */
+
+function updateHUD(){
+
+    levelText.textContent =
+    level;
+
+    scoreText.textContent =
+    score;
+
+    comboText.textContent =
+    "x" + combo;
+
+    livesText.textContent =
+    "❤️".repeat(
+        Math.max(0,lives)
+    );
+
+}
+
+
+/* =========================================================
+   LEVEL COMPLETE
+   ========================================================= */
+
+function showLevelComplete(
+    points
+){
+
+    clearInterval(timerInterval);
+    clearInterval(movingInterval);
+
+    document
+    .getElementById(
+        "levelScore"
+    )
+    .textContent =
+    "+" + points;
+
+    document
+    .getElementById(
+        "levelOverlay"
+    )
+    .classList.remove(
+        "hidden"
+    );
+}
+
+
+function nextLevel(){
+
+    document
+    .getElementById(
+        "levelOverlay"
+    )
+    .classList.add(
+        "hidden"
+    );
+
+    level++;
+
+    updateHUD();
+
+    startLevel();
+}
+
+
+/* =========================================================
+   GAME OVER
+   ========================================================= */
+
+function gameOver(){
+
+    clearInterval(timerInterval);
+    clearInterval(movingInterval);
+
+    phase = "gameover";
+
+    document
+    .getElementById(
+        "finalScore"
+    )
+    .textContent =
+    score;
+
+    if(score > highScore){
+
+        highScore = score;
+
+        localStorage.setItem(
+            "shadowMemoryHighScore",
+            highScore
+        );
+
+    }
+
+    document
+    .getElementById(
+        "finalHigh"
+    )
+    .textContent =
+    highScore;
+
+    document
+    .getElementById(
+        "gameOverOverlay"
+    )
+    .classList.remove(
+        "hidden"
+    );
+}
+
+
+/* =========================================================
+   LEVEL 100 VICTORY
+   ========================================================= */
+
+function victory(){
+
+    clearInterval(timerInterval);
+    clearInterval(movingInterval);
+
+    phase = "victory";
+
+    if(score > highScore){
+
+        highScore = score;
+
+        localStorage.setItem(
+            "shadowMemoryHighScore",
+            highScore
+        );
+
+    }
+
+    document
+    .getElementById(
+        "levelScore"
+    )
+    .textContent =
+    "🏆 FINAL SCORE: " +
+    score;
+
+    const title =
+    document.querySelector(
+        "#levelOverlay h2"
+    );
+
+    title.textContent =
+    "👑 SHADOW MASTER!";
+
+    title.style.color =
+    "#ffd500";
+
+    document
+    .getElementById(
+        "levelOverlay"
+    )
+    .classList.remove(
+        "hidden"
+    );
+
+}
+
+
+/* =========================================================
+   PAUSE
+   ========================================================= */
+
+function pauseGame(){
+
+    if(
+        phase === "home" ||
+        phase === "gameover" ||
+        phase === "victory"
+    )
+        return;
+
+    paused = true;
+
+    document
+    .getElementById(
+        "pauseOverlay"
+    )
+    .classList.remove(
+        "hidden"
+    );
+}
+
+
+function resumeGame(){
+
+    paused = false;
+
+    document
+    .getElementById(
+        "pauseOverlay"
+    )
+    .classList.add(
+        "hidden"
+    );
+}
+
+
+/* =========================================================
+   PARTICLES
+   ========================================================= */
+
+function createParticles(){
+
+    for(
+        let i=0;
+        i<45;
+        i++
+    ){
+
+        const particle =
+        document.createElement(
+            "div"
+        );
+
+        particle.className =
+        "particle";
+
+        particle.style.left =
+        "50%";
+
+        particle.style.top =
+        "45%";
+
+        particle.style.setProperty(
+            "--x",
+            Math.random()
+        );
+
+        particle.style.setProperty(
+            "--y",
+            Math.random()
+        );
+
+        particle.style.background =
+        [
+            "#ffd500",
+            "#00c8ff",
+            "#43ff69",
+            "#ff3bd4",
+            "#ff3030"
+        ][
+            Math.floor(
+                Math.random()*5
+            )
+        ];
+
+        room.appendChild(
+            particle
+        );
+
+        setTimeout(
+            ()=>particle.remove(),
+            1000
+        );
+    }
+}
+
+
+/* =========================================================
+   HOW TO PLAY
+   ========================================================= */
+
+function showHowTo(){
+
+    document
+    .getElementById(
+        "howOverlay"
+    )
+    .classList.remove(
+        "hidden"
+    );
+
+}
+
+
+function closeHow(){
+
+    document
+    .getElementById(
+        "howOverlay"
+    )
+    .classList.add(
+        "hidden"
+    );
+
+}
+
+
+/* =========================================================
+   HOME
+   ========================================================= */
+
+function goHome(){
+
+    clearInterval(timerInterval);
+    clearInterval(movingInterval);
+
+    paused = false;
+
+    phase = "home";
+
+    document
+    .getElementById(
+        "pauseOverlay"
+    )
+    .classList.add(
+        "hidden"
+    );
+
+    document
+    .getElementById(
+        "gameOverOverlay"
+    )
+    .classList.add(
+        "hidden"
+    );
+
+    document
+    .getElementById(
+        "levelOverlay"
+    )
+    .classList.add(
+        "hidden"
+    );
+
+    gameScreen.classList.add(
+        "hidden"
+    );
+
+    homeScreen.classList.remove(
+        "hidden"
+    );
+
+    document
+    .getElementById(
+        "highScoreHome"
+    )
+    .textContent =
+    highScore;
+}
+
+
+/* =========================================================
+   KEYBOARD
+   ========================================================= */
+
+document.addEventListener(
+    "keydown",
+    function(e){
+
+        if(
+            e.key === "Escape"
+        ){
+
+            if(paused)
+                resumeGame();
+            else
+                pauseGame();
+
+        }
+
+        if(
+            e.key.toLowerCase()
+            === "r"
+        ){
+
+            if(
+                phase !== "home"
+            ){
+
+                startGame();
+
+            }
+
+        }
+
+    }
+);
+
+
+/* =========================================================
+   INITIALIZE
+   ========================================================= */
+
+document
+.getElementById(
+    "highScoreHome"
+)
+.textContent =
+highScore;
+
+</script>
+
+</body>
+</html>
